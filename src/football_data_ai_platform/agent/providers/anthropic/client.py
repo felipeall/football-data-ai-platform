@@ -4,7 +4,7 @@
 from typing import Literal
 
 import anthropic
-from anthropic.lib.bedrock import AsyncAnthropicBedrockMantle
+from anthropic.lib.bedrock import AsyncAnthropicBedrock
 from pydantic import BaseModel
 
 from football_data_ai_platform.agent.llm import LLMRefusal, LLMResult, Usage
@@ -14,7 +14,9 @@ type Backend = Literal["anthropic", "bedrock"]
 
 class ClaudeClient:
     """One structured call through `messages.parse`, on the first-party API or on Amazon
-    Bedrock (ADR 25); both serve the same Messages API, so only the client differs. The SDK
+    Bedrock (ADR 25). Bedrock goes through `bedrock-runtime`, whose model IDs and inference
+    profiles (`eu.anthropic.claude-haiku-5-5`) are the ones Bedrock's catalogue lists; its
+    Mantle endpoint answered "does not exist" for them in eu-central-1. The SDK
     retries rate limits and server errors itself; what it still raises is left to the
     caller's retries (a Temporal activity's)."""
 
@@ -29,14 +31,18 @@ class ClaudeClient:
     ) -> None:
         self._model = model
         self._effort = effort
+        # The SDK's own OpenTelemetry span is off: `TracedLLMClient` records the generation,
+        # and a second one would count its tokens and cost twice in Langfuse.
         # A None key lets the SDK find credentials itself: ANTHROPIC_API_KEY or an `ant`
         # profile on `anthropic`; AWS_BEARER_TOKEN_BEDROCK or AWS credentials on `bedrock`.
         if backend == "bedrock":
             if aws_region is None:
                 raise ValueError("The bedrock backend needs AWS_REGION")
-            self._client = AsyncAnthropicBedrockMantle(api_key=api_key, aws_region=aws_region)
+            self._client = AsyncAnthropicBedrock(
+                api_key=api_key, aws_region=aws_region, open_telemetry=False
+            )
         else:
-            self._client = anthropic.AsyncAnthropic(api_key=api_key)
+            self._client = anthropic.AsyncAnthropic(api_key=api_key, open_telemetry=False)
 
     @property
     def model(self) -> str:

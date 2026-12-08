@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     models: ModelRoles = ModelRoles()
     # Where the anthropic Provider reaches Claude (ADR 25): the first-party API, or Amazon
     # Bedrock with a Bedrock API key (AWS_BEARER_TOKEN_BEDROCK, the SDK's name) in AWS_REGION.
-    # Bedrock model IDs take an `anthropic.` prefix: anthropic.claude-haiku-5-5.
+    # Bedrock model IDs are its inference profiles: eu.anthropic.claude-haiku-5-5.
     claude_backend: Literal["anthropic", "bedrock"] = "anthropic"
     anthropic_api_key: SecretStr | None = None
     aws_bearer_token_bedrock: SecretStr | None = None
