@@ -1,5 +1,7 @@
 """Settings read from the environment and `.env` (never from code)."""
 
+from typing import Literal
+
 from pydantic import BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -51,7 +53,13 @@ class Settings(BaseSettings):
     covered_season: int = 2025
 
     models: ModelRoles = ModelRoles()
+    # Where the anthropic Provider reaches Claude (ADR 25): the first-party API, or Amazon
+    # Bedrock with a Bedrock API key (AWS_BEARER_TOKEN_BEDROCK, the SDK's name) in AWS_REGION.
+    # Bedrock model IDs take an `anthropic.` prefix: anthropic.claude-haiku-5-5.
+    claude_backend: Literal["anthropic", "bedrock"] = "anthropic"
     anthropic_api_key: SecretStr | None = None
+    aws_bearer_token_bedrock: SecretStr | None = None
+    aws_region: str | None = None
     # LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY and LANGFUSE_BASE_URL, the Langfuse SDK's names.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

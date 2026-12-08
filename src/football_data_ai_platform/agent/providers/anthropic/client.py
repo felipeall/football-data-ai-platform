@@ -1,25 +1,51 @@
-"""`ClaudeClient`: the `LLMClient` port on the Anthropic API (ADR 24, ADR 25)."""
+"""`ClaudeClient`: the `LLMClient` port on Claude, through the backend configuration picks
+(ADR 24, ADR 25)."""
+
+from typing import Literal
 
 import anthropic
+from anthropic.lib.bedrock import AsyncAnthropicBedrockMantle
 from pydantic import BaseModel
 
 from football_data_ai_platform.agent.llm import LLMRefusal, LLMResult, Usage
 
+type Backend = Literal["anthropic", "bedrock"]
+
 
 class ClaudeClient:
-    """One structured call through `messages.parse`. Only the first-party `anthropic`
-    backend exists so far (ADR 25). The SDK retries rate limits and server errors itself;
-    what it still raises is left to the caller's retries (a Temporal activity's)."""
+    """One structured call through `messages.parse`, on the first-party API or on Amazon
+    Bedrock (ADR 25); both serve the same Messages API, so only the client differs. The SDK
+    retries rate limits and server errors itself; what it still raises is left to the
+    caller's retries (a Temporal activity's)."""
 
-    def __init__(self, model: str, api_key: str | None = None, effort: str = "low") -> None:
+    def __init__(
+        self,
+        model: str,
+        api_key: str | None = None,
+        effort: str = "low",
+        *,
+        backend: Backend = "anthropic",
+        aws_region: str | None = None,
+    ) -> None:
         self._model = model
         self._effort = effort
-        # None lets the SDK find credentials itself (ANTHROPIC_API_KEY, an `ant` profile).
-        self._client = anthropic.AsyncAnthropic(api_key=api_key)
+        # A None key lets the SDK find credentials itself: ANTHROPIC_API_KEY or an `ant`
+        # profile on `anthropic`; AWS_BEARER_TOKEN_BEDROCK or AWS credentials on `bedrock`.
+        if backend == "bedrock":
+            if aws_region is None:
+                raise ValueError("The bedrock backend needs AWS_REGION")
+            self._client = AsyncAnthropicBedrockMantle(api_key=api_key, aws_region=aws_region)
+        else:
+            self._client = anthropic.AsyncAnthropic(api_key=api_key)
 
     @property
     def model(self) -> str:
         return self._model
+
+    @property
+    def base_url(self) -> str:
+        """Where requests go: the first-party API or a Bedrock endpoint."""
+        return str(self._client.base_url)
 
     async def parse[T: BaseModel](
         self, *, system: str, prompt: str, output: type[T], max_tokens: int = 2048

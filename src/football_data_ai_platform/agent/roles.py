@@ -17,8 +17,17 @@ class ModelRoleNotConfigured(Exception):
 
 
 def _anthropic(role: ModelRole, model: str, settings: Settings) -> LLMClient:
-    key = settings.anthropic_api_key
-    return ClaudeClient(model, key.get_secret_value() if key else None, role.effort)
+    bedrock = settings.claude_backend == "bedrock"
+    key = settings.aws_bearer_token_bedrock if bedrock else settings.anthropic_api_key
+    if bedrock and settings.aws_region is None:
+        raise ModelRoleNotConfigured("Set AWS_REGION to reach Claude on Bedrock")
+    return ClaudeClient(
+        model,
+        key.get_secret_value() if key else None,
+        role.effort,
+        backend=settings.claude_backend,
+        aws_region=settings.aws_region,
+    )
 
 
 # Providers register by name; a new one is done when it passes the conformance suite.
